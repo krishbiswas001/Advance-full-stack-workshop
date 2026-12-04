@@ -15,6 +15,12 @@
     </x-alert>
     @endif
 
+    @if(session('error'))
+    <x-alert type="error">
+        {{ session('error') }}
+    </x-alert>
+    @endif
+
     <div class="card">
 
         <div class="table-wrapper">
@@ -24,6 +30,9 @@
                 <thead>
                     <tr>
                         <th>Task</th>
+                        @can('view-all-tasks')
+                        <th>Owner</th>
+                        @endcan
                         <th>Status</th>
                         <th>Due Date</th>
                         <th>Actions</th>
@@ -39,6 +48,12 @@
                             <strong>{{ $task->title }}</strong>
                         </td>
 
+                        @can('view-all-tasks')
+                        <td>
+                            {{ $task->user->name ?? 'No owner' }}
+                        </td>
+                        @endcan
+
                         <td>
                             <span class="badge badge-{{ $task->status }}">
                                 {{ ucfirst(str_replace('_', ' ', $task->status)) }}
@@ -52,6 +67,7 @@
                         <td>
                             <div class="actions">
 
+                                @can('manage-task', $task)
                                 <a href="{{ route('tasks.show', $task) }}"
                                     class="btn btn-outline">
                                     View
@@ -74,6 +90,7 @@
                                     </button>
 
                                 </form>
+                                @endcan
 
                             </div>
                         </td>
@@ -82,7 +99,7 @@
                     @empty
 
                     <tr>
-                        <td colspan="4">
+                        <td colspan="@can('view-all-tasks') 5 @else 4 @endcan">
                             <div class="empty-state">
                                 <h3>No tasks found</h3>
                                 <p>Create your first task to get started.</p>
