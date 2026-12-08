@@ -5,8 +5,19 @@
 </head>
 <body>
     <nav>
-        <a href="{{ route('students.index') }}">Students</a> |
-        <a href="{{ route('courses.index') }}">Courses</a>
+        @auth
+            <a href="{{ route('courses.index') }}">Courses</a> |
+            <a href="{{ route('students.index') }}">Students</a> |
+            <span>{{ auth()->user()->name }}</span>
+            <form action="{{ route('logout') }}" method="POST" style="display:inline">
+                @csrf
+                <button type="submit">Log Out</button>
+            </form>
+        @endauth
+        @guest
+            <a href="{{ route('login') }}">Login</a> |
+            <a href="{{ route('register') }}">Register</a>
+        @endguest
     </nav>
     <hr>
 
