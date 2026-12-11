@@ -17,8 +17,18 @@ class TaskController extends Controller
     {
         $user = $request->user();
 
-        $tasks = $user->is_admin() ? Task::latest()->get() :
-            $user->tasks()->latest()->get();
+        $query = $user->is_admin() ? Task::query() : $user->tasks();
+
+        if ($request->filled('search')) {
+            $query->where('title', 'like', '%' . $request->search . '%');
+        }
+
+        $tasks = $query->latest()->get();
+
+        // fetch() requests (X-Requested-With header) get JSON, normal visits get the page
+        if ($request->ajax()) {
+            return response()->json($tasks, 200);
+        }
 
         return view("tasks.index", compact('tasks'));
     }
