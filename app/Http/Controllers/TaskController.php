@@ -79,12 +79,26 @@ class TaskController extends Controller
     }
 
     /**
+     * Return the delete confirmation partial (loaded into the modal by fetch).
+     */
+    public function delete(Task $task)
+    {
+        Gate::authorize("manage-tasks", $task);
+
+        return view("tasks.partials.delete-confirmation", compact('task'));
+    }
+
+    /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Task $task)
+    public function destroy(Request $request, Task $task)
     {
         Gate::authorize("manage-tasks", $task);
         $task->delete();
+
+        if ($request->ajax()) {
+            return response()->noContent();
+        }
 
         return redirect()
             ->route('tasks.index')

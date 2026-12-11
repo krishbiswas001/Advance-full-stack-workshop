@@ -17,6 +17,8 @@
 
     <div class="card">
 
+        <x-searchbar id="search" placeholder="Search tasks..." />
+
         <div class="table-wrapper">
 
             <table>
@@ -62,18 +64,11 @@
                                     Edit
                                 </a>
 
-                                <form action="{{ route('tasks.destroy', $task) }}"
-                                    method="POST"
-                                    onsubmit="return confirm('Delete this task?')">
-
-                                    @csrf
-                                    @method('DELETE')
-
-                                    <button class="btn btn-danger">
-                                        Delete
-                                    </button>
-
-                                </form>
+                                <button type="button" class="btn btn-danger"
+                                    data-id="{{ $task->id }}"
+                                    onclick="openDeleteModal(this)">
+                                    Delete
+                                </button>
 
                             </div>
                         </td>
@@ -99,7 +94,11 @@
         </div>
 
     </div>
+
+    <x-modal id="task-modal" />
+
     @push("scripts")
-    <script src="/js/fetch-demo.js"></script>
+    <script src="{{ asset('js/fetch-utility.js') }}"></script>
+    <script src="{{ asset('js/tasks.js') }}"></script>
     @endpush
 </x-layouts.app>

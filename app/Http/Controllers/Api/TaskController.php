@@ -1,23 +1,44 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
-use App\Http\Resources\TaskResource;
 use App\Models\Task;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class TaskController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $tasks = Task::latest()->get();
-        return TaskResource::collection($tasks);
+        $user = $request->user();
+
+        $query = $user->is_admin() ? Task::query() : $user->tasks();
+
+        if ($request->filled('search')) {
+            $query->where('title', 'like', '%' . $request->search . '%');
+        }
+
+        $tasks = $query->latest()->get();
+
+        // fetch() requests (X-Requested-With header) get JSON, normal visits get the page
+        if ($request->ajax()) {
+            return response()->json($tasks, 200);
+        }
+
+        return view("tasks.index", compact('tasks'));
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        return view("tasks.create");
     }
 
     /**
@@ -27,11 +48,11 @@ class TaskController extends Controller
     {
         $validated = $request->validated();
 
-        $createdTask = Task::create($validated);
+        $request->user()->tasks()->create($validated);
 
-        return (new TaskResource($createdTask))
-            ->response()
-            ->setStatusCode(201);
+        return redirect()
+            ->route('tasks.index')
+            ->with('success', 'Task created successfully');
     }
 
     /**
@@ -39,7 +60,17 @@ class TaskController extends Controller
      */
     public function show(Task $task)
     {
-        return new TaskResource($task);
+        Gate::authorize("manage-tasks", $task);
+        return view('tasks.show', compact("task"));
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(Task $task)
+    {
+        Gate::authorize("manage-tasks", $task);
+        return view('tasks.edit', compact('task'));
     }
 
     /**
@@ -47,21 +78,40 @@ class TaskController extends Controller
      */
     public function update(UpdateTaskRequest $request, Task $task)
     {
-        $task->update(
-            $request->validated()
-        );
+        Gate::authorize("manage-tasks", $task);
+        $validated = $request->validated();
 
-        return new TaskResource(
-            $task->fresh()
-        );
+        $task->update($validated);
+
+        return redirect()
+            ->route('tasks.index')
+            ->with('success', 'Task updated successfully.');
+    }
+
+    /**
+     * Return the delete confirmation partial (loaded into the modal by fetch).
+     */
+    public function delete(Task $task)
+    {
+        Gate::authorize("manage-tasks", $task);
+
+        return view("tasks.partials.delete-confirmation", compact('task'));
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Task $task)
+    public function destroy(Request $request, Task $task)
     {
+        Gate::authorize("manage-tasks", $task);
         $task->delete();
-        return response()->json(null, 204);
+
+        if ($request->ajax()) {
+            return response()->noContent();
+        }
+
+        return redirect()
+            ->route('tasks.index')
+            ->with("success", "Task deleted successfully.");
     }
 }
