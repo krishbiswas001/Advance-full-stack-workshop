@@ -7,7 +7,8 @@
 
     @include('partials.errors')
 
-    <form action="{{ route('courses.update', $course) }}" method="POST">
+    <form action="{{ route('courses.update', $course) }}" method="POST" novalidate>
+
         @csrf
         @method('PUT')
 
