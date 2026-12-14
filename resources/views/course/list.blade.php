@@ -7,6 +7,11 @@
 
     <a href="{{ route('courses.create') }}">Create Course</a>
 
+    <div class="form-group">
+        <label for="course-search">Search Courses</label>
+        <input type="search" id="course-search" placeholder="Search by course name...">
+    </div>
+
     <table border="1" cellpadding="10">
         <thead>
             <tr>
@@ -19,7 +24,7 @@
                 <th>Actions</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody id="course-results">
             @forelse($courses as $course)
                 <tr>
                     <td>{{ $course->id }}</td>
@@ -45,4 +50,90 @@
             @endforelse
         </tbody>
     </table>
+
+    <script>
+        const searchInput = document.querySelector('#course-search');
+        const courseResults = document.querySelector('#course-results');
+        let searchTimeout;
+        let courseController = null;
+
+        async function searchCourses(search) {
+            if (courseController) {
+                courseController.abort();
+            }
+            courseController = new AbortController();
+
+            const params = new URLSearchParams({ search });
+
+            try {
+                const response = await fetch(`/courses/search?${params}`, {
+                    signal: courseController.signal,
+                    headers: {
+                        'Accept': 'application/json',
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Server returned ${response.status}`);
+                }
+
+                const courses = await response.json();
+
+                if (courses.length === 0) {
+                    courseResults.innerHTML = '<tr><td colspan="7">No courses found.</td></tr>';
+                    return;
+                }
+
+                courseResults.innerHTML = courses.map(buildTableRow).join('');
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    return;
+                }
+
+                courseResults.innerHTML =
+                    '<tr><td colspan="7">Unable to load courses. Please try again.</td></tr>';
+            }
+        }
+
+        function buildTableRow(course) {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            const name = document.createElement('div');
+            name.textContent = course.name;
+            const difficulty = document.createElement('div');
+            difficulty.textContent = course.difficulty;
+            const escapeHtml = (value) => String(value)
+                .replaceAll('&', '&amp;')
+                .replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;')
+                .replaceAll('"', '&quot;')
+                .replaceAll("'", '&#039;');
+
+            return `
+                <tr>
+                    <td>${course.id}</td>
+                    <td>${escapeHtml(name.textContent)}</td>
+                    <td>${escapeHtml(course.duration)}</td>
+                    <td>Rs. ${Number(course.fee).toFixed(2)}</td>
+                    <td>${escapeHtml(difficulty.textContent)}</td>
+                    <td>${course.is_active ? 'Yes' : 'No'}</td>
+                    <td>
+                        <a href="/courses/${course.id}">View</a>
+                        <a href="/courses/${course.id}/edit">Edit</a>
+                        <form action="/courses/${course.id}" method="POST" style="display:inline">
+                            <input type="hidden" name="_token" value="${escapeHtml(csrfToken)}" autocomplete="off">
+                            <input type="hidden" name="_method" value="DELETE">
+                            <button type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            `;
+        }
+
+        searchInput.addEventListener('input', function () {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                searchCourses(this.value);
+            }, 300);
+        });
+    </script>
 @endsection
